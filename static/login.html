@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Alfawaves</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="auth">
+  <section class="auth-hero">
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div>Alfawaves</div>
+    <div>
+      <h1>Know exactly what is in your stockroom.</h1>
+      <p>Track every item, distributor, buying and selling price, and get alerted before anything runs out.</p>
+    </div>
+    <div class="auth-points">
+      <div><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Quantities update the moment stock moves</div>
+      <div><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Buying price, selling price &amp; distributor per item</div>
+      <div><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Up to 3 admin accounts, salted password hashes</div>
+    </div>
+  </section>
+  <section class="auth-form-wrap">
+    <form class="auth-form" id="form" novalidate>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+        <div><h2 id="title">Welcome back</h2><p class="muted" id="sub">Sign in to manage your inventory.</p></div>
+        <button class="icon-btn" type="button" id="themeToggle" title="Toggle light/dark mode" aria-label="Toggle theme"></button>
+      </div>
+      <div class="err hidden" id="err"></div>
+      <div class="field hidden" id="nameField"><label for="name">Your name</label><input type="text" id="name" autocomplete="name"></div>
+      <div class="field"><label for="email">Email</label><input type="email" id="email" autocomplete="username" required></div>
+      <div class="field"><label for="password">Password</label><input type="password" id="password" autocomplete="current-password" required>
+        <span class="hint hidden" id="pwHint">At least 8 characters, with letters and numbers.</span></div>
+      <button class="btn primary" id="submit" type="submit">Sign in</button>
+      <div class="auth-switch" id="switchWrap">
+        <span class="muted" id="switchText">Don't have an account?</span>
+        <button type="button" class="link-btn" id="switchBtn">Create account</button>
+      </div>
+    </form>
+  </section>
+</div>
+<script src="/static/js/login.js"></script>
+</body>
+</html>

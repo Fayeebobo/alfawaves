@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alfawaves · Inventory</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div>
+      <span id="bizName">Alfawaves</span>
+      <button class="icon-btn" id="themeToggle" title="Toggle light/dark mode" aria-label="Toggle theme" style="margin-left:auto"></button>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-bottom">
+      <nav class="nav" id="navBottom"></nav>
+      <div class="me">
+        <div class="avatar" id="avatar">AD</div>
+        <div style="min-width:0"><b id="meName">Admin</b><small id="meEmail"></small></div>
+      </div>
+      <button class="btn sm ghost" id="logout">Sign out</button>
+    </div>
+  </aside>
+  <main class="main" id="view"></main>
+</div>
+<div id="layer"></div>
+<div id="toasts"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
