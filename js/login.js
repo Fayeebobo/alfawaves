@@ -1,6 +1,6 @@
 (function () {
   const $ = (id) => document.getElementById(id);
-  let mode = "login"; // "setup" | "register" | "login"
+  let mode = "login";
   let canRegister = true;
 
   function applyTheme(t) {
@@ -68,8 +68,7 @@
   });
 
   $("switchBtn").addEventListener("click", () => {
-    if (mode === "login" && canRegister) mode = "register";
-    else mode = "login";
+    mode = mode === "login" && canRegister ? "register" : "login";
     renderMode();
   });
 

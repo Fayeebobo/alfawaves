@@ -1,6 +1,4 @@
-"""Optional: load sample categories and goods (including Ironbox & Televisions).
-Usage:  python seed_demo.py     (run after you have created your admin account)
-"""
+"""Optional: load sample categories and goods (including Ironbox & Televisions)."""
 import sqlite3
 from app import DB_PATH, init_db, now
 
@@ -21,7 +19,6 @@ for n, d in cats.items():
     db.execute("INSERT OR IGNORE INTO categories(name,description) VALUES(?,?)", (n, d))
 cid = {r[1]: r[0] for r in db.execute("SELECT id,name FROM categories")}
 
-# name, sku, category, distributor, qty, min, buying, selling
 items = [
     ("Ironbox", "EL-101", "Electronics", "Hotpoint Distributors", 14, 5, 1800, 2600),
     ("Televisions", "EL-102", "Electronics", "Nexus Kenya Ltd", 6, 3, 24000, 31500),

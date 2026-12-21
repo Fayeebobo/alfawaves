@@ -1,7 +1,4 @@
-"""Alfawaves - Inventory Management System (Flask + SQLite backend).
-
-Run:  python app.py      then open http://127.0.0.1:5000
-"""
+"""Alfawaves - Inventory Management System (Flask + SQLite backend)."""
 import csv
 import io
 import os
@@ -22,6 +19,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INSTANCE_DIR = os.environ.get("ALFAWAVES_INSTANCE_DIR") or os.path.join(BASE_DIR, "instance")
 UPLOAD_DIR = os.path.join(INSTANCE_DIR, "uploads")
 DB_PATH = os.environ.get("ALFAWAVES_DB_PATH") or os.path.join(INSTANCE_DIR, "alfawaves.db")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
 
@@ -29,7 +27,6 @@ MAX_ACCOUNTS = 3
 
 
 def load_secret_key():
-    """Persistent random secret key (created on first run, never committed)."""
     env_key = os.environ.get("SECRET_KEY")
     if env_key:
         return env_key.strip()
@@ -45,7 +42,7 @@ def load_secret_key():
         return f.read().strip()
 
 
-app = Flask(__name__, static_folder="static", static_url_path="/static")
+app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="/static")
 app.config.update(
     SECRET_KEY=load_secret_key(),
     SESSION_COOKIE_HTTPONLY=True,
@@ -54,15 +51,12 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=60 * 60 * 12,
 )
 
-# --------------------------------------------------------------------------
-# Database
-# --------------------------------------------------------------------------
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,          -- salted hash, never plain text
+    password_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS categories (
@@ -88,17 +82,15 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS movements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,                   -- initial | in | out | adjust
-    quantity INTEGER NOT NULL,            -- always positive
+    kind TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
     qty_after INTEGER NOT NULL,
     note TEXT DEFAULT '',
     user_id INTEGER,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS login_attempts (
-    ip TEXT, email TEXT, ts REAL
-);
+CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT, email TEXT, ts REAL);
 CREATE INDEX IF NOT EXISTS idx_items_cat ON items(category_id);
 CREATE INDEX IF NOT EXISTS idx_mov_item ON movements(item_id);
 """
@@ -133,9 +125,6 @@ def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-# --------------------------------------------------------------------------
-# Helpers
-# --------------------------------------------------------------------------
 class ApiError(Exception):
     def __init__(self, message, status=400):
         self.message, self.status = message, status
@@ -155,7 +144,7 @@ def too_large(_e):
 def not_found(_e):
     if request.path.startswith("/api/"):
         return jsonify(error="Not found."), 404
-    return send_from_directory("static", "index.html")
+    return send_from_directory(STATIC_DIR, "index.html")
 
 
 @app.errorhandler(500)
@@ -304,17 +293,14 @@ def get_setting(db, key, default=""):
     return r["value"] if r else default
 
 
-# --------------------------------------------------------------------------
-# Pages / static
-# --------------------------------------------------------------------------
 @app.route("/")
 def index():
-    return send_from_directory("static", "index.html")
+    return send_from_directory(STATIC_DIR, "index.html")
 
 
 @app.route("/login")
 def login_page():
-    return send_from_directory("static", "login.html")
+    return send_from_directory(STATIC_DIR, "login.html")
 
 
 @app.route("/uploads/<path:name>")
@@ -323,9 +309,6 @@ def uploads(name):
     return send_from_directory(UPLOAD_DIR, name)
 
 
-# --------------------------------------------------------------------------
-# Auth & Accounts (max 3 accounts)
-# --------------------------------------------------------------------------
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -442,8 +425,7 @@ def users_delete(uid):
     total = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if total <= 1:
         raise ApiError("At least one admin account must remain.", 400)
-    target = db.execute("SELECT id FROM users WHERE id=?", (uid,)).fetchone()
-    if not target:
+    if not db.execute("SELECT id FROM users WHERE id=?", (uid,)).fetchone():
         raise ApiError("Account not found.", 404)
     db.execute("DELETE FROM users WHERE id=?", (uid,))
     db.commit()
@@ -453,9 +435,6 @@ def users_delete(uid):
     return jsonify(ok=True, deleted_self=deleted_self)
 
 
-# --------------------------------------------------------------------------
-# Settings / account
-# --------------------------------------------------------------------------
 @app.get("/api/settings")
 @login_required
 def settings_get():
@@ -480,8 +459,7 @@ def settings_put():
     email = text(d, "email", True, 120, "Email").lower()
     if not EMAIL_RE.match(email):
         raise ApiError("Enter a valid email address.")
-    clash = db.execute("SELECT 1 FROM users WHERE email=? AND id<>?", (email, g.user["id"])).fetchone()
-    if clash:
+    if db.execute("SELECT 1 FROM users WHERE email=? AND id<>?", (email, g.user["id"])).fetchone():
         raise ApiError("That email is already in use.")
     business = text(d, "business", True, 80, "Business name")
     currency = text(d, "currency", True, 8, "Currency")
@@ -509,9 +487,6 @@ def change_password():
     return jsonify(ok=True)
 
 
-# --------------------------------------------------------------------------
-# Categories (with item list inside each category)
-# --------------------------------------------------------------------------
 @app.get("/api/categories")
 @login_required
 def categories_list():
@@ -527,10 +502,7 @@ def categories_list():
     by_cat = {}
     for ir in item_rows:
         by_cat.setdefault(ir["category_id"], []).append({
-            "id": ir["id"],
-            "name": ir["name"],
-            "quantity": ir["quantity"],
-            "distributor": ir["distributor"] or "",
+            "id": ir["id"], "name": ir["name"], "quantity": ir["quantity"], "distributor": ir["distributor"] or "",
         })
     result = []
     for r in rows:
@@ -572,17 +544,13 @@ def categories_update(cid):
 @login_required
 def categories_delete(cid):
     db = get_db()
-    n = db.execute("SELECT COUNT(*) FROM items WHERE category_id=?", (cid,)).fetchone()[0]
-    if n:
+    if db.execute("SELECT COUNT(*) FROM items WHERE category_id=?", (cid,)).fetchone()[0]:
         raise ApiError("A category with items cannot be deleted. Move its items to another category first.")
     db.execute("DELETE FROM categories WHERE id=?", (cid,))
     db.commit()
     return jsonify(ok=True)
 
 
-# --------------------------------------------------------------------------
-# Items
-# --------------------------------------------------------------------------
 SORTS = {
     "name": "i.name COLLATE NOCASE ASC",
     "updated": "i.updated_at DESC",
@@ -613,8 +581,7 @@ def filtered_items(args):
     elif st == "attention":
         where.append("i.quantity <= i.min_stock")
     w = (" WHERE " + " AND ".join(where)) if where else ""
-    order = SORTS.get(args.get("sort"), SORTS["updated"])
-    return w, params, order
+    return w, params, SORTS.get(args.get("sort"), SORTS["updated"])
 
 
 @app.get("/api/items")
@@ -650,8 +617,7 @@ def read_item_fields(db, d, existing=None):
     sku = text(d, "sku", False, 40, "SKU").upper()
     if not sku:
         sku = existing["sku"] if existing else make_sku(db, cat["name"])
-    clash = db.execute("SELECT 1 FROM items WHERE sku=? AND id<>?", (sku, existing["id"] if existing else 0)).fetchone()
-    if clash:
+    if db.execute("SELECT 1 FROM items WHERE sku=? AND id<>?", (sku, existing["id"] if existing else 0)).fetchone():
         raise ApiError(f"SKU {sku} is already used by another item.")
     return dict(
         name=name, category_id=cid, distributor=distributor, sku=sku,
@@ -805,15 +771,11 @@ def items_photo(iid):
     return jsonify(photo_url=f"/uploads/{name}")
 
 
-# --------------------------------------------------------------------------
-# Dashboard & alerts
-# --------------------------------------------------------------------------
 def relative_time(ts):
     try:
-        t = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        return datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).isoformat()
     except Exception:
         return ts
-    return t.isoformat()
 
 
 @app.get("/api/dashboard")
@@ -831,8 +793,6 @@ def dashboard():
     n_cats = db.execute("SELECT COUNT(*) FROM categories").fetchone()[0]
     restock = db.execute(ITEM_SELECT + " WHERE i.quantity <= i.min_stock ORDER BY i.quantity ASC, i.name LIMIT 4").fetchall()
     recent = db.execute(ITEM_SELECT + " ORDER BY i.updated_at DESC, i.id DESC LIMIT 5").fetchall()
-    moves = db.execute("""SELECT m.kind, m.quantity, m.qty_after, m.created_at, i.name FROM movements m
-                          JOIN items i ON i.id=m.item_id ORDER BY m.id DESC LIMIT 6""").fetchall()
     return jsonify(
         total_items=c["total"], low=c["low"], out=c["out"], attention=c["low"] + c["out"],
         categories=n_cats, largest_category=cats[0]["name"] if cats else None,
@@ -840,7 +800,7 @@ def dashboard():
         by_category=[dict(r) for r in cats],
         restock=[item_dict(r) for r in restock],
         recent=[dict(item_dict(r), updated_iso=relative_time(r["updated_at"])) for r in recent],
-        movements=[dict(m) for m in moves])
+    )
 
 
 @app.get("/api/alerts")
@@ -852,9 +812,6 @@ def alerts():
                    low=sum(1 for i in items if i["status"] == "low"))
 
 
-# --------------------------------------------------------------------------
-# Reports & CSV export
-# --------------------------------------------------------------------------
 REPORTS = {
     "stock": "Stock summary",
     "low": "Low stock",
@@ -966,13 +923,13 @@ def report_pdf(kind):
     t = Table(table_rows, repeatRows=1)
     numeric = [i for i, c in enumerate(r["columns"]) if i in r["money_cols"] or c in ("Qty", "Min", "Items", "Quantity", "Suggested order")]
     style = [
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f5c54")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f766e")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f3f7f6")]),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#f1f6f5")]),
         ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-        ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#0f5c54")),
+        ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#0f766e")),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 6),
     ]
     for i in numeric:

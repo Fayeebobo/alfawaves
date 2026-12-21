@@ -17,7 +17,6 @@
     reportCat: "",
   };
 
-  /* ---------------- helpers ---------------- */
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const money = (n) => `${state.cur} ${Number(n || 0).toLocaleString("en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
   const int = (n) => Number(n || 0).toLocaleString("en-KE");
@@ -42,7 +41,7 @@
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
     check: '<path d="M20 6L9 17l-5-5"/>',
   };
-  const ic = (n) => `<svg viewBox="0 0 24 24">${ICON[n]}</svg>`;
+  const ic = (n) => `<svg width="18" height="18" viewBox="0 0 24 24">${ICON[n]}</svg>`;
 
   function applyTheme(t) {
     state.theme = t === "dark" ? "dark" : "light";
@@ -103,7 +102,6 @@
     $("[data-ok]", w).onclick = async () => { try { await onOk(); closeLayer(); } catch (e) { toast(e.message, "error"); } };
   }
 
-  /* ---------------- shell ---------------- */
   const NAV = [
     ["dashboard", "Dashboard", "grid"], ["inventory", "Inventory", "box"],
     ["categories", "Categories", "tag"], ["alerts", "Stock alerts", "bell"], ["reports", "Reports", "file"],
@@ -126,7 +124,6 @@
 
   async function loadCats() { state.cats = (await api("/api/categories")).categories; return state.cats; }
 
-  /* ---------------- dashboard ---------------- */
   async function dashboard() {
     skeleton();
     const d = await api("/api/dashboard");
@@ -163,7 +160,6 @@
     $$("[data-reorder]").forEach((b) => (b.onclick = () => openStockModal(d.restock.find((i) => i.id == b.dataset.reorder), "in", true)));
   }
 
-  /* ---------------- inventory ---------------- */
   async function inventory() {
     if (!view.querySelector("#invTable")) skeleton();
     const f = state.inv;
@@ -244,7 +240,6 @@
     $("#bdel").onclick = () => confirmBox(`Delete ${n} items?`, "They and their history will be permanently removed.", "Delete", async () => { await api("/api/items/bulk", { method: "POST", body: { action: "delete", ids: [...state.selected] } }); state.selected.clear(); toast("Items deleted."); inventory(); refreshAlertCount(); });
   }
 
-  /* ---------------- add / edit item drawer ---------------- */
   async function itemDrawer(item = null) {
     await loadCats();
     if (!state.cats.length) { toast("Create a category first.", "error"); return (location.hash = "#/categories"); }
@@ -260,7 +255,6 @@
         <div class="field"><label>Distributing company</label><input type="text" name="distributor" placeholder="e.g. Hotpoint Distributors, Nexus Kenya Ltd" maxlength="120" value="${esc(item?.distributor)}"></div>
         <div class="row2"><div class="field"><label>${editing ? "Quantity in stock *" : "Opening quantity *"}</label><input type="number" name="quantity" min="0" step="1" placeholder="0" value="${editing ? item.quantity : ""}"></div>
           <div class="field"><label>Minimum stock *</label><input type="number" name="min_stock" min="0" step="1" placeholder="5" value="${item ? item.min_stock : ""}"></div></div>
-        ${editing ? '<span class="hint muted" style="margin-top:-8px">Changing the quantity here is logged as a manual correction. For normal sales or deliveries, use the add/remove stock buttons.</span>' : ""}
         <div class="row2"><div class="field"><label>Buying price</label><div class="prefix"><span>${esc(state.cur)}</span><input type="number" name="buying_price" min="0" step="0.01" placeholder="0" value="${item ? item.buying_price : ""}"></div></div>
           <div class="field"><label>Selling price</label><div class="prefix"><span>${esc(state.cur)}</span><input type="number" name="selling_price" min="0" step="0.01" placeholder="0" value="${item ? item.selling_price : ""}"></div></div></div>
         <div class="preview-box"><span class="muted">Profit per unit</span><b id="margin">—</b></div>
@@ -295,14 +289,14 @@
 
     async function save(another) {
       const err = $("#ferr", w); err.classList.add("hidden");
-      const body = Object.fromEntries(new FormData(form));
-      if (!body.name.trim()) return showErr("Item name is required.");
-      if (body.quantity === "") return showErr("Quantity is required.");
-      if (body.min_stock === "") return showErr("Minimum stock is required.");
+      const data = Object.fromEntries(new FormData(form));
+      if (!data.name.trim()) return showErr("Item name is required.");
+      if (data.quantity === "") return showErr("Quantity is required.");
+      if (data.min_stock === "") return showErr("Minimum stock is required.");
       function showErr(m) { err.textContent = m; err.classList.remove("hidden"); err.scrollIntoView({ block: "nearest" }); }
       $$("button", w).forEach((b) => (b.disabled = true));
       try {
-        const r = await api(editing ? `/api/items/${item.id}` : "/api/items", { method: editing ? "PUT" : "POST", body });
+        const r = await api(editing ? `/api/items/${item.id}` : "/api/items", { method: editing ? "PUT" : "POST", body: data });
         if (photoFile) { const fd = new FormData(); fd.append("photo", photoFile); await api(`/api/items/${r.item.id}/photo`, { method: "POST", body: fd }); }
         toast(editing ? "Item updated." : `${r.item.name} added (${r.item.sku}).`);
         closeLayer(); route(); refreshAlertCount();
@@ -314,7 +308,6 @@
     form.name.focus();
   }
 
-  /* ---------------- stock in / out ---------------- */
   function openStockModal(item, kind = "in", suggested = false) {
     let k = kind;
     const w = openLayer("modal", `<div class="modal"><header><div><h2>Update stock</h2><p class="muted">${esc(item.name)} · ${esc(item.sku)}</p></div><button class="icon-btn" data-x>${ic("x")}</button></header>
@@ -361,7 +354,6 @@
     $("[data-x]", layer).onclick = closeLayer;
   }
 
-  /* ---------------- categories (with item list inside each) ---------------- */
   async function categories() {
     skeleton();
     const cats = await loadCats();
@@ -396,7 +388,6 @@
     $$("[data-del]").forEach((b) => (b.onclick = () => { const c = cats.find((x) => x.id == b.dataset.del); confirmBox("Delete category?", `“${c.name}” will be removed.`, "Delete", async () => { await api(`/api/categories/${c.id}`, { method: "DELETE" }); toast("Category deleted."); categories(); }); }));
   }
 
-  /* ---------------- alerts ---------------- */
   async function alerts() {
     skeleton();
     const a = await api("/api/alerts");
@@ -417,7 +408,6 @@
     $$("[data-edit]").forEach((b) => (b.onclick = () => historyModal(+b.dataset.edit)));
   }
 
-  /* ---------------- reports ---------------- */
   async function reports() {
     if (!$("#rep")) skeleton();
     await loadCats();
@@ -440,7 +430,6 @@
     $("#rc").onchange = (e) => { state.reportCat = e.target.value; reports(); };
   }
 
-  /* ---------------- settings & accounts ---------------- */
   async function settings() {
     skeleton();
     const [s, uData] = await Promise.all([api("/api/settings"), api("/api/users")]);
@@ -491,7 +480,6 @@
     });
   }
 
-  /* ---------------- router ---------------- */
   const ROUTES = { dashboard, inventory, categories, alerts, reports, settings };
   async function route() {
     const id = (location.hash.slice(2) || "dashboard").split("?")[0];
